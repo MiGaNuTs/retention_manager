@@ -1,0 +1,7 @@
+{
+  "config": {
+    "step": {"user": {"title": "Retention Manager", "description": "Les reglages se font dans le panneau Retention de la barre laterale."}},
+    "abort": {"single_instance_allowed": "Une seule instance est possible."}
+  },
+  "services": {"run": {"name": "Lancer la purge", "description": "Lance la purge selon les regles (dry_run = simulation).", "fields": {"dry_run": {"name": "Simulation", "description": "Ne supprime rien, compte seulement."}}}}
+}

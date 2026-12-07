@@ -1,0 +1,6 @@
+run:
+  fields:
+    dry_run:
+      default: true
+      selector:
+        boolean:

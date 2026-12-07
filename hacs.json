@@ -1,0 +1,6 @@
+{
+  "name": "Retention Manager",
+  "description": "Per-entity recorder retention (1 day / N days / recorder max) with a sidebar panel, plus cleanup of orphaned long-term statistics.",
+  "homeassistant": "2024.7.0",
+  "render_readme": true
+}
