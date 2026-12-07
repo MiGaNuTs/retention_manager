@@ -217,3 +217,24 @@ async def test_delete_stats_of_live_entity_and_guard(recorder_mock, hass, enable
     await async_wait_recording_done(hass)
     ids = await _stat_ids(hass)
     assert "sensor.a" not in ids and "sensor.b" in ids
+
+
+async def test_payload_includes_device(recorder_mock, hass, enable_custom_integrations, hass_ws_client):
+    from homeassistant.helpers import device_registry as dr, entity_registry as er
+
+    entry = MockConfigEntry(domain="test", data={})
+    entry.add_to_hass(hass)
+    dev = dr.async_get(hass).async_get_or_create(
+        config_entry_id=entry.entry_id, identifiers={("test", "d1")}, name="Mon Faikin"
+    )
+    er.async_get(hass).async_get_or_create(
+        "sensor", "test", "uid1", suggested_object_id="liquid", device_id=dev.id, config_entry=entry
+    )
+    hass.states.async_set("sensor.liquid", "37", {"unit_of_measurement": "C", "state_class": "measurement"})
+    hass.states.async_set("sensor.sans_appareil", "1")
+    await _setup(recorder_mock, hass, enable_custom_integrations)
+    client = await hass_ws_client(hass)
+    await client.send_json({"id": 1, "type": "retention_manager/get"})
+    ents = {e["entity_id"]: e for e in (await client.receive_json())["result"]["entities"]}
+    assert ents["sensor.liquid"]["device"] == "Mon Faikin" and ents["sensor.liquid"]["device_id"] == dev.id
+    assert ents["sensor.sans_appareil"]["device"] is None and ents["sensor.sans_appareil"]["device_id"] is None

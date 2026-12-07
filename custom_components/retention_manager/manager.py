@@ -9,7 +9,7 @@ from typing import Any
 
 from homeassistant.components import persistent_notification
 from homeassistant.core import HomeAssistant, callback
-from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers import device_registry as dr, entity_registry as er
 from homeassistant.helpers.event import async_track_time_change
 from homeassistant.helpers.storage import Store
 import homeassistant.util.dt as dt_util
@@ -111,6 +111,7 @@ class RetentionManager:
     def current_entities(self) -> list[dict[str, Any]]:
         recorded = self._recorded()
         reg = er.async_get(self.hass)
+        devreg = dr.async_get(self.hass)
         out = []
         for state in self.hass.states.async_all():
             eid = state.entity_id
@@ -118,8 +119,11 @@ class RetentionManager:
                 continue
             entry = reg.async_get(eid)
             attrs = state.attributes
+            device = devreg.async_get(entry.device_id) if entry and entry.device_id else None
             out.append(
                 {
+                    "device_id": device.id if device else None,
+                    "device": (device.name_by_user or device.name) if device else None,
                     "entity_id": eid,
                     "name": attrs.get("friendly_name") or (entry.original_name if entry else None) or eid,
                     "domain": state.domain,

@@ -36,7 +36,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         hass,
         webcomponent_name="retention-panel",
         frontend_url_path=PANEL_URL,
-        module_url=f"{STATIC_URL}/panel.js?v=0.1.0",
+        module_url=f"{STATIC_URL}/panel.js?v=0.1.1",
         sidebar_title="Rétention",
         sidebar_icon="mdi:database-clock",
         require_admin=True,

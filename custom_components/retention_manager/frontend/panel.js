@@ -11,6 +11,7 @@ class RetentionPanel extends HTMLElement {
     this._rules = {};      // modifications en attente : entity_id -> mode | null
     this._settings = {};   // reglages modifies
     this._f = { q: "", domain: "", cls: "", mode: "" };
+    this._sort = "device";
     this._limit = PAGE;
     this._msg = "";
     this._busy = false;
@@ -42,9 +43,11 @@ class RetentionPanel extends HTMLElement {
   // ---------- donnees derivees
   _mode(e) { return e.entity_id in this._rules ? this._rules[e.entity_id] : e.mode; }
   _effective(e) { return this._mode(e) || this._settings.default_mode; }
+  _group(e) { return e.device_id || "~" + e.entity_id.split(".")[1].split("_")[0]; }
+  _gname(e) { return (e.device || e.entity_id.split(".")[1].split("_")[0]).toLowerCase(); }
   _filtered() {
     const f = this._f, q = f.q.trim().toLowerCase();
-    return this._data.entities.filter((e) => {
+    const rows = this._data.entities.filter((e) => {
       if (q && !(e.entity_id.includes(q) || String(e.name).toLowerCase().includes(q))) return false;
       if (f.domain && e.domain !== f.domain) return false;
       if (f.cls === "lts" && !e.state_class) return false;
@@ -56,6 +59,8 @@ class RetentionPanel extends HTMLElement {
       if (f.mode && f.mode !== "new" && this._effective(e) !== f.mode) return false;
       return true;
     });
+    if (this._sort === "device") rows.sort((a, b) => this._gname(a).localeCompare(this._gname(b)) || this._group(a).localeCompare(this._group(b)) || a.entity_id.localeCompare(b.entity_id));
+    return rows;
   }
   _dirty() { return Object.keys(this._rules).length > 0 || JSON.stringify(this._settings) !== JSON.stringify(this._data?.settings); }
 
@@ -148,15 +153,16 @@ class RetentionPanel extends HTMLElement {
       <option value="new" ${this._f.mode === "new" ? "selected" : ""}>Nouvelles</option>
       <option value="unclassified" ${this._f.mode === "unclassified" ? "selected" : ""}>Non classées</option>
       ${MODES.map(([v, l]) => `<option value="${v}" ${this._f.mode === v ? "selected" : ""}>${l}</option>`).join("")}</select>
+    <select data-sort><option value="device" ${this._sort === "device" ? "selected" : ""}>Tri : appareil</option><option value="id" ${this._sort === "id" ? "selected" : ""}>Tri : entity_id</option></select>
     <span class="bulk"><b>${list.length}</b> résultats : tout mettre à
       ${MODES.map(([v, l]) => `<button data-bulk="${v}">${l}</button>`).join("")}</span>
   </div>
   ${this._delBar(list)}
   ${this._orphans(d)}
   <table><thead><tr><th>Entité</th><th>Unité</th><th>LTS</th><th>Valeur</th><th class="c">1 jour</th><th class="c">${esc(s.n_days)} jours</th><th class="c">Max recorder</th><th class="c del">Suppr. LTS</th></tr></thead>
-  <tbody>${shown.map((e) => {
+  <tbody>${(() => { let g = null, alt = false; shown.forEach((e) => { const k = this._group(e); if (k !== g) { alt = !alt; g = k; } e._alt = alt; }); return ""; })()}${shown.map((e) => {
     const m = this._mode(e), eff = this._effective(e), ch = e.entity_id in this._rules;
-    return `<tr class="${ch ? "chg" : ""} ${e.state_class ? "has-lts" : ""}"><td><div class="nm">${esc(e.name)}${e.is_new ? ' <span class="tag">nouveau</span>' : ""}${!m ? ' <span class="tag def">défaut</span>' : ""}</div><div class="id">${esc(e.entity_id)}</div></td>
+    return `<tr class="${ch ? "chg" : ""} ${e.state_class ? "has-lts" : ""} ${this._sort === "device" && e._alt ? "alt" : ""}"><td><div class="nm">${esc(e.name)}${e.is_new ? ' <span class="tag">nouveau</span>' : ""}${!m ? ' <span class="tag def">défaut</span>' : ""}</div><div class="id">${esc(e.entity_id)}${e.device ? ` &middot; <span class="dev">${esc(e.device)}</span>` : ""}</div></td>
       <td>${esc(e.unit || "")}</td><td>${e.state_class ? `<span class="lts" title="Statistiques long terme (${esc(e.state_class)}) : conservées même après la purge des états">LTS</span> <span class="cl">${esc(e.state_class)}</span>` : '<span class="nolts" title="Pas de statistiques long terme : seul l\'historique des états existe">—</span>'}</td><td class="val">${esc(String(e.state).slice(0, 14))}</td>
       ${MODES.map(([v]) => `<td class="c"><input type="radio" name="r_${esc(e.entity_id)}" data-id="${esc(e.entity_id)}" data-mode="${v}" ${eff === v ? "checked" : ""}></td>`).join("")}
       <td class="c del">${e.state_class ? `<input type="checkbox" data-del="${esc(e.entity_id)}" ${this._del.has(e.entity_id) ? "checked" : ""} title="Cocher pour supprimer les statistiques LTS de cette entité">` : ""}</td></tr>`;
@@ -207,6 +213,7 @@ class RetentionPanel extends HTMLElement {
     });
     r.querySelectorAll("[data-id]").forEach((el) => el.addEventListener("change", () => { this._rules[el.dataset.id] = el.dataset.mode; this._render(); }));
     r.querySelectorAll("[data-bulk]").forEach((el) => el.addEventListener("click", () => this._setMode(this._filtered().map((e) => e.entity_id), el.dataset.bulk)));
+    r.querySelectorAll("[data-sort]").forEach((el) => el.addEventListener("change", () => { this._sort = el.value; this._limit = PAGE; this._render(); }));
     r.querySelectorAll("[data-del]").forEach((el) => el.addEventListener("change", () => { el.checked ? this._del.add(el.dataset.del) : this._del.delete(el.dataset.del); this._yaml = ""; this._render(); }));
     r.querySelectorAll("[data-orph]").forEach((el) => el.addEventListener("change", () => { el.checked ? this._delOrph.add(el.dataset.orph) : this._delOrph.delete(el.dataset.orph); this._render(); }));
     r.querySelectorAll("[data-act]").forEach((el) => el.addEventListener("click", () => {
@@ -255,6 +262,7 @@ tr.chg{background:rgba(3,169,244,.08)}.tag{font-size:10px;background:#ffb300;col
 .yaml{flex-basis:100%}.yaml pre{background:rgba(0,0,0,.06);border-radius:8px;padding:8px 12px;overflow:auto;max-height:200px;font-size:12px}
 .hint{font-size:12px;color:var(--secondary-text-color,#727272);margin:6px 0}.orph summary{cursor:pointer}.orbar{display:flex;gap:8px;align-items:center;margin:8px 0}
 .orlist{max-height:240px;overflow:auto;columns:2;column-gap:20px}.or{display:block;font-size:12px;padding:2px 0;flex-direction:row}.idm{font-family:monospace;color:var(--primary-text-color,#222)}
+tr.alt td{background:rgba(3,169,244,.07)}tr.alt.chg td{background:rgba(3,169,244,.16)}.dev{color:var(--primary-color,#03a9f4)}
 th.del,td.del{background:rgba(219,68,55,.05)}
 .lts{font-size:10px;font-weight:700;letter-spacing:.4px;background:#1e88e5;color:#fff;border-radius:6px;padding:2px 7px}.cl{font-size:11px;color:var(--secondary-text-color,#727272)}
 .nolts{color:var(--secondary-text-color,#999);padding-left:8px}tr.has-lts td:first-child{box-shadow:inset 3px 0 0 #1e88e5}
