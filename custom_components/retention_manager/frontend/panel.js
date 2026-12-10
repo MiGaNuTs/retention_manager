@@ -11,7 +11,7 @@ class RetentionPanel extends HTMLElement {
     this._rules = {};      // modifications en attente : entity_id -> mode | null
     this._settings = {};   // reglages modifies
     this._f = { q: "", domain: "", cls: "", mode: "" };
-    this._sort = "device";
+    this._sort = "todo";
     this._limit = PAGE;
     this._msg = "";
     this._busy = false;
@@ -59,7 +59,8 @@ class RetentionPanel extends HTMLElement {
       if (f.mode && f.mode !== "new" && this._effective(e) !== f.mode) return false;
       return true;
     });
-    if (this._sort === "device") rows.sort((a, b) => this._gname(a).localeCompare(this._gname(b)) || this._group(a).localeCompare(this._group(b)) || a.entity_id.localeCompare(b.entity_id));
+    if (this._sort === "todo") rows.sort((a, b) => (a.mode ? 1 : 0) - (b.mode ? 1 : 0) || this._gname(a).localeCompare(this._gname(b)) || this._group(a).localeCompare(this._group(b)) || a.entity_id.localeCompare(b.entity_id));
+    else if (this._sort === "device") rows.sort((a, b) => this._gname(a).localeCompare(this._gname(b)) || this._group(a).localeCompare(this._group(b)) || a.entity_id.localeCompare(b.entity_id));
     return rows;
   }
   _dirty() { return Object.keys(this._rules).length > 0 || JSON.stringify(this._settings) !== JSON.stringify(this._data?.settings); }
@@ -153,7 +154,7 @@ class RetentionPanel extends HTMLElement {
       <option value="new" ${this._f.mode === "new" ? "selected" : ""}>Nouvelles</option>
       <option value="unclassified" ${this._f.mode === "unclassified" ? "selected" : ""}>Non classées</option>
       ${MODES.map(([v, l]) => `<option value="${v}" ${this._f.mode === v ? "selected" : ""}>${l}</option>`).join("")}</select>
-    <select data-sort><option value="device" ${this._sort === "device" ? "selected" : ""}>Tri : appareil</option><option value="id" ${this._sort === "id" ? "selected" : ""}>Tri : entity_id</option></select>
+    <select data-sort><option value="todo" ${this._sort === "todo" ? "selected" : ""}>Tri : non configurés d'abord</option><option value="device" ${this._sort === "device" ? "selected" : ""}>Tri : appareil</option><option value="id" ${this._sort === "id" ? "selected" : ""}>Tri : entity_id</option></select>
     <span class="bulk"><b>${list.length}</b> résultats : tout mettre à
       ${MODES.map(([v, l]) => `<button data-bulk="${v}">${l}</button>`).join("")}</span>
   </div>
@@ -162,7 +163,7 @@ class RetentionPanel extends HTMLElement {
   <table><thead><tr><th>Entité</th><th>Unité</th><th>LTS</th><th>Valeur</th><th class="c">1 jour</th><th class="c">${esc(s.n_days)} jours</th><th class="c">Max recorder</th><th class="c del">Suppr. LTS</th></tr></thead>
   <tbody>${(() => { let g = null, alt = false; shown.forEach((e) => { const k = this._group(e); if (k !== g) { alt = !alt; g = k; } e._alt = alt; }); return ""; })()}${shown.map((e) => {
     const m = this._mode(e), eff = this._effective(e), ch = e.entity_id in this._rules;
-    return `<tr class="${ch ? "chg" : ""} ${e.state_class ? "has-lts" : ""} ${this._sort === "device" && e._alt ? "alt" : ""}"><td><div class="nm">${esc(e.name)}${e.is_new ? ' <span class="tag">nouveau</span>' : ""}${!m ? ' <span class="tag def">défaut</span>' : ""}</div><div class="id">${esc(e.entity_id)}${e.device ? ` &middot; <span class="dev">${esc(e.device)}</span>` : ""}</div></td>
+    return `<tr class="${ch ? "chg" : ""} ${e.state_class ? "has-lts" : ""} ${this._sort !== "id" && e._alt ? "alt" : ""}"><td><div class="nm">${esc(e.name)}${e.is_new ? ' <span class="tag">nouveau</span>' : ""}${!m ? ' <span class="tag def">défaut</span>' : ""}</div><div class="id">${esc(e.entity_id)}${e.device ? ` &middot; <span class="dev">${esc(e.device)}</span>` : ""}</div></td>
       <td>${esc(e.unit || "")}</td><td>${e.state_class ? `<span class="lts" title="Statistiques long terme (${esc(e.state_class)}) : conservées même après la purge des états">LTS</span> <span class="cl">${esc(e.state_class)}</span>` : '<span class="nolts" title="Pas de statistiques long terme : seul l\'historique des états existe">—</span>'}</td><td class="val">${esc(String(e.state).slice(0, 14))}</td>
       ${MODES.map(([v]) => `<td class="c"><input type="radio" name="r_${esc(e.entity_id)}" data-id="${esc(e.entity_id)}" data-mode="${v}" ${eff === v ? "checked" : ""}></td>`).join("")}
       <td class="c del">${e.state_class ? `<input type="checkbox" data-del="${esc(e.entity_id)}" ${this._del.has(e.entity_id) ? "checked" : ""} title="Cocher pour supprimer les statistiques LTS de cette entité">` : ""}</td></tr>`;

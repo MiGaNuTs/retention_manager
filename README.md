@@ -18,7 +18,7 @@ The recorder has a single global `purge_keep_days`. Retention Manager adds per-e
 
 - Sidebar panel **Retention** with one row per recorded entity and a radio button per rule
 - Filters: search, domain, LTS / no LTS, rule, new entities, unclassified; bulk "set filtered results to…"
-- Rows are sorted and **grouped by device**, with an alternating background that changes with each device (sort by `entity_id` available)
+- Rows are **grouped by device** with an alternating background; default sort puts **not yet configured** entities first (configured ones sink to the end, so each triage session resumes where you left off); sort by device or `entity_id` also available
 - Clear **LTS** badge on entities that have long-term statistics (`state_class`)
 - Daily purge at a time you choose, **disabled by default** (a dry run is done instead)
 - **Dry run**: counts the rows that would be deleted, with the heaviest entities
